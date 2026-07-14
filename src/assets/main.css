@@ -1,6 +1,6 @@
 /* Global styles for Arabic support */
 
-@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Traditional+Arabic&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Traditional+Arabic&family=Arabic+Typesetting&family=Simplified+Arabic:wght@400;700&display=swap');
 
 * {
   box-sizing: border-box;
