@@ -1,8 +1,9 @@
 <script setup>
-import { ref, nextTick, watch, computed } from 'vue'
+import { ref, nextTick, watch, computed, onMounted } from 'vue'
 
 const text = ref('')
 const textareaRef = ref(null)
+const printFrameRef = ref(null)
 
 // File state
 const currentFile = ref(null)
@@ -30,6 +31,9 @@ const fontSizes = ['8pt', '9pt', '10pt', '11pt', '12pt', '14pt', '16pt', '18pt',
 
 // Font color
 const fontColor = ref('#000000')
+
+// Print state
+const isPrinting = ref(false)
 
 // File Operations
 const newFile = () => {
@@ -115,6 +119,177 @@ const exitEditor = () => {
   window.location.hash = '/'
 }
 
+// Print Operations
+const printDocument = () => {
+  // Create a print window
+  const printWindow = window.open('', '_blank', 'width=800,height=600')
+  
+  if (!printWindow) {
+    alert('Please allow popups to use the print function.')
+    return
+  }
+  
+  // Get the current styles
+  const styles = getComputedStyle(textareaRef.value)
+  
+  // Create print content with proper formatting
+  const printContent = `
+    <!DOCTYPE html>
+    <html dir="rtl">
+    <head>
+      <meta charset="UTF-8">
+      <title>Print - ${currentFile.value?.name || 'Untitled'}</title>
+      <style>
+        @import url('https://fonts.googleapis.com/css2?family=Arabic+Typesetting&display=swap');
+        body {
+          font-family: 'Arabic Typesetting', serif;
+          font-size: ${fontSize.value};
+          font-weight: ${isBold.value ? 'bold' : 'normal'};
+          font-style: ${isItalic.value ? 'italic' : 'normal'};
+          color: ${fontColor.value};
+          text-align: ${alignment.value};
+          direction: rtl;
+          line-height: 1.5;
+          padding: 20px;
+          margin: 0;
+        }
+        .text-content {
+          font-variant-ligatures: common-ligatures;
+          font-kerning: normal;
+          white-space: pre-wrap;
+          word-wrap: break-word;
+        }
+        .header {
+          font-family: 'Simplified Arabic', sans-serif;
+          font-size: 12pt;
+          color: #00008b;
+          text-align: right;
+          padding: 10px 20px;
+          border-bottom: 1px solid #ddd;
+        }
+        .footer {
+          font-family: 'Simplified Arabic', sans-serif;
+          font-size: 10pt;
+          color: #666;
+          text-align: right;
+          padding: 10px 20px;
+          border-top: 1px solid #ddd;
+          margin-top: 20px;
+        }
+        @media print {
+          body { padding: 0; }
+          .no-print { display: none; }
+        }
+      </style>
+    </head>
+    <body>
+      <div class="header">معالج الكلمات العربية - ${currentFile.value?.name || 'Untitled'}</div>
+      <div class="text-content">${text.value.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+      <div class="footer">© 2024 معالج الكلمات العربية - Page 1</div>
+    </body>
+    </html>
+  `
+  
+  printWindow.document.write(printContent)
+  printWindow.document.close()
+  
+  // Wait for content to load, then print
+  setTimeout(() => {
+    printWindow.focus()
+    printWindow.print()
+  }, 250)
+}
+
+const printPreview = () => {
+  isPrinting.value = true
+  
+  // Create preview in a modal or new window
+  const previewWindow = window.open('', '_blank', 'width=800,height=600,scrollbars=yes')
+  
+  if (!previewWindow) {
+    alert('Please allow popups to use the print preview function.')
+    isPrinting.value = false
+    return
+  }
+  
+  const printContent = `
+    <!DOCTYPE html>
+    <html dir="rtl">
+    <head>
+      <meta charset="UTF-8">
+      <title>Print Preview - ${currentFile.value?.name || 'Untitled'}</title>
+      <style>
+        @import url('https://fonts.googleapis.com/css2?family=Arabic+Typesetting&display=swap');
+        body {
+          font-family: 'Arabic Typesetting', serif;
+          font-size: ${fontSize.value};
+          font-weight: ${isBold.value ? 'bold' : 'normal'};
+          font-style: ${isItalic.value ? 'italic' : 'normal'};
+          color: ${fontColor.value};
+          text-align: ${alignment.value};
+          direction: rtl;
+          line-height: 1.5;
+          padding: 20px;
+          margin: 0;
+          max-width: 1620px;
+        }
+        .text-content {
+          font-variant-ligatures: common-ligatures;
+          font-kerning: normal;
+          white-space: pre-wrap;
+          word-wrap: break-word;
+          min-height: 90vh;
+          border: 1px solid #eee;
+          padding: 20px;
+        }
+        .header {
+          font-family: 'Simplified Arabic', sans-serif;
+          font-size: 12pt;
+          color: #00008b;
+          text-align: right;
+          padding: 10px 20px;
+          background: #667eea;
+          color: white;
+        }
+        .footer {
+          font-family: 'Simplified Arabic', sans-serif;
+          font-size: 10pt;
+          color: #666;
+          text-align: right;
+          padding: 10px 20px;
+        }
+        .print-button {
+          position: fixed;
+          bottom: 20px;
+          right: 20px;
+          padding: 10px 20px;
+          background: #667eea;
+          color: white;
+          border: none;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 14px;
+        }
+        .print-button:hover {
+          background: #5568d3;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="header">معالج الكلمات العربية - ${currentFile.value?.name || 'Untitled'}</div>
+      <div class="text-content">${text.value.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+      <div class="footer">© 2024 معالج الكلمات العربية</div>
+      <button class="print-button" onclick="window.print()">Print</button>
+    </body>
+    </html>
+  `
+  
+  previewWindow.document.write(printContent)
+  previewWindow.document.close()
+  
+  isPrinting.value = false
+}
+
 // Toggle functions
 const toggleBold = () => { isBold.value = !isBold.value; markModified() }
 const toggleItalic = () => { isItalic.value = !isItalic.value; markModified() }
@@ -186,6 +361,11 @@ const handleKeydown = (e) => {
     e.preventDefault()
     increaseIndent()
   }
+  // Ctrl+P for print
+  if (e.ctrlKey && e.key === 'p') {
+    e.preventDefault()
+    printDocument()
+  }
   isModified.value = true
 }
 
@@ -232,6 +412,8 @@ watch(text, () => {
         <button @click="openFile" class="toolbar-button" title="Open File (Ctrl+O)">Open</button>
         <button @click="saveFile" class="toolbar-button" :disabled="!text" title="Save (Ctrl+S)">Save</button>
         <button @click="saveFileAs" class="toolbar-button" :disabled="!text" title="Save As">Save As</button>
+        <button @click="printPreview" class="toolbar-button" :disabled="!text" title="Print Preview (Ctrl+P)">Preview</button>
+        <button @click="printDocument" class="toolbar-button" :disabled="!text" title="Print (Ctrl+P)">Print</button>
         <button @click="exitEditor" class="toolbar-button" title="Exit">Exit</button>
         
         <!-- Separator -->
@@ -571,5 +753,29 @@ watch(text, () => {
   font-weight: normal;
   color: #00008b; /* Dark blue */
   direction: rtl;
+}
+
+/* Print styles */
+@media print {
+  .page-toolbar,
+  .editor-header,
+  .editor-footer,
+  .left-gutter,
+  .right-gutter {
+    display: none !important;
+  }
+  
+  .main-edit-area {
+    width: 100% !important;
+    height: auto !important;
+    box-shadow: none !important;
+  }
+  
+  .text-area {
+    padding: 0 !important;
+    height: auto !important;
+    white-space: pre-wrap !important;
+    word-wrap: break-word !important;
+  }
 }
 </style>
