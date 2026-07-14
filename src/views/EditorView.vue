@@ -1,8 +1,12 @@
 <script setup>
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, watch, computed } from 'vue'
 
 const text = ref('')
 const textareaRef = ref(null)
+
+// File state
+const currentFile = ref(null)
+const isModified = ref(false)
 
 // Font attribute states
 const isBold = ref(false)
@@ -27,36 +31,153 @@ const fontSizes = ['8pt', '9pt', '10pt', '11pt', '12pt', '14pt', '16pt', '18pt',
 // Font color
 const fontColor = ref('#000000')
 
+// File Operations
+const newFile = () => {
+  if (isModified.value && !confirm('You have unsaved changes. Create new file anyway?')) {
+    return
+  }
+  text.value = ''
+  currentFile.value = null
+  isModified.value = false
+  resetFormatting()
+}
+
+const openFile = async () => {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.txt,.rtf,.docx,.md'
+  
+  input.addEventListener('change', async (event) => {
+    const file = event.target.files[0]
+    if (!file) return
+    
+    try {
+      const content = await file.text()
+      text.value = content
+      currentFile.value = file
+      isModified.value = false
+    } catch (error) {
+      alert('Error opening file: ' + error.message)
+    }
+  })
+  
+  input.click()
+}
+
+const saveFile = async () => {
+  if (!currentFile.value) {
+    saveFileAs()
+    return
+  }
+  
+  try {
+    const blob = new Blob([text.value], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = currentFile.value.name
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    isModified.value = false
+  } catch (error) {
+    alert('Error saving file: ' + error.message)
+  }
+}
+
+const saveFileAs = async () => {
+  const fileName = prompt('Enter file name:', currentFile.value?.name || 'document.txt')
+  if (!fileName) return
+  
+  try {
+    const blob = new Blob([text.value], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = fileName
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    
+    currentFile.value = { name: fileName }
+    isModified.value = false
+  } catch (error) {
+    alert('Error saving file: ' + error.message)
+  }
+}
+
+const exitEditor = () => {
+  if (isModified.value && !confirm('You have unsaved changes. Exit anyway?')) {
+    return
+  }
+  window.location.hash = '/'
+}
+
 // Toggle functions
-const toggleBold = () => { isBold.value = !isBold.value }
-const toggleItalic = () => { isItalic.value = !isItalic.value }
-const toggleUnderline = () => { isUnderline.value = !isUnderline.value }
-const toggleStrikeout = () => { isStrikeout.value = !isStrikeout.value }
+const toggleBold = () => { isBold.value = !isBold.value; markModified() }
+const toggleItalic = () => { isItalic.value = !isItalic.value; markModified() }
+const toggleUnderline = () => { isUnderline.value = !isUnderline.value; markModified() }
+const toggleStrikeout = () => { isStrikeout.value = !isStrikeout.value; markModified() }
 
 const setAlignment = (align) => {
   alignment.value = align
+  markModified()
 }
 
 const toggleBulletList = () => {
   isBulletList.value = !isBulletList.value
   if (isBulletList.value) isNumberList.value = false
+  markModified()
 }
 
 const toggleNumberList = () => {
   isNumberList.value = !isNumberList.value
   if (isNumberList.value) isBulletList.value = false
+  markModified()
 }
 
 const increaseIndent = () => {
   indentLevel.value = Math.min(indentLevel.value + 1, 4)
+  markModified()
 }
 
 const decreaseIndent = () => {
   indentLevel.value = Math.max(indentLevel.value - 1, 0)
+  markModified()
 }
 
 const clearText = () => {
   text.value = ''
+  markModified()
+}
+
+const setFontSize = (size) => {
+  fontSize.value = size
+  markModified()
+}
+
+const setFontColor = (color) => {
+  fontColor.value = color
+  markModified()
+}
+
+const resetFormatting = () => {
+  isBold.value = false
+  isItalic.value = false
+  isUnderline.value = false
+  isStrikeout.value = false
+  alignment.value = 'right'
+  isBulletList.value = false
+  isNumberList.value = false
+  indentLevel.value = 0
+  fontSize.value = '14pt'
+  fontColor.value = '#000000'
+}
+
+const markModified = () => {
+  isModified.value = true
 }
 
 // Handle tab key
@@ -65,26 +186,16 @@ const handleKeydown = (e) => {
     e.preventDefault()
     increaseIndent()
   }
+  isModified.value = true
 }
 
-// Handle font size change
-const setFontSize = (size) => {
-  fontSize.value = size
-}
-
-// Handle color change
-const setFontColor = (color) => {
-  fontColor.value = color
-}
-
-// Compute text area style based on all attributes
-const textAreaStyle = () => {
+// Compute text area style
+const textAreaStyle = computed(() => {
   const style = {
     fontFamily: '"Arabic Typesetting", serif',
     fontSize: fontSize.value,
     fontWeight: isBold.value ? 'bold' : 'normal',
     fontStyle: isItalic.value ? 'italic' : 'normal',
-    textDecoration: [],
     color: fontColor.value,
     textAlign: alignment.value,
     paddingLeft: `${indentLevel.value * 30}px`,
@@ -92,46 +203,23 @@ const textAreaStyle = () => {
     fontKerning: 'normal'
   }
   
-  if (isUnderline.value) style.textDecoration.push('underline')
-  if (isStrikeout.value) style.textDecoration.push('line-through')
+  const textDecorations = []
+  if (isUnderline.value) textDecorations.push('underline')
+  if (isStrikeout.value) textDecorations.push('line-through')
   
-  if (style.textDecoration.length > 0) {
-    style.textDecoration = style.textDecoration.join(' ')
+  if (textDecorations.length > 0) {
+    style.textDecoration = textDecorations.join(' ')
   }
   
   return style
-}
+})
 
-// Format selected text
-const formatSelection = (format) => {
-  if (!textareaRef.value) return
-  
-  const textarea = textareaRef.value
-  const start = textarea.selectionStart
-  const end = textarea.selectionEnd
-  const selectedText = text.value.substring(start, end)
-  
-  let formattedText = ''
-  
-  switch(format) {
-    case 'bullet':
-      formattedText = selectedText.split('\n').map(line => `• ${line}`).join('\n')
-      break
-    case 'number':
-      formattedText = selectedText.split('\n').map((line, i) => `${i + 1}. ${line}`).join('\n')
-      break
-    default:
-      formattedText = selectedText
+// Watch for text changes
+watch(text, () => {
+  if (currentFile.value) {
+    isModified.value = true
   }
-  
-  text.value = text.value.substring(0, start) + formattedText + text.value.substring(end)
-  
-  // Restore selection
-  nextTick(() => {
-    textarea.selectionStart = start
-    textarea.selectionEnd = start + formattedText.length
-  })
-}
+}, { deep: true })
 </script>
 
 <template>
@@ -139,10 +227,20 @@ const formatSelection = (format) => {
     <!-- Toolbar: Full width, above header -->
     <div class="page-toolbar">
       <div class="toolbar">
+        <!-- File Operations -->
+        <button @click="newFile" class="toolbar-button" title="New File (Ctrl+N)">New</button>
+        <button @click="openFile" class="toolbar-button" title="Open File (Ctrl+O)">Open</button>
+        <button @click="saveFile" class="toolbar-button" :disabled="!text" title="Save (Ctrl+S)">Save</button>
+        <button @click="saveFileAs" class="toolbar-button" :disabled="!text" title="Save As">Save As</button>
+        <button @click="exitEditor" class="toolbar-button" title="Exit">Exit</button>
+        
+        <!-- Separator -->
+        <div class="toolbar-divider"></div>
+        
         <!-- Font attributes -->
-        <button @click="toggleBold" :class="{ active: isBold }" class="toolbar-button" title="Bold">B</button>
-        <button @click="toggleItalic" :class="{ active: isItalic }" class="toolbar-button" title="Italic">I</button>
-        <button @click="toggleUnderline" :class="{ active: isUnderline }" class="toolbar-button" title="Underline">U</button>
+        <button @click="toggleBold" :class="{ active: isBold }" class="toolbar-button" title="Bold (Ctrl+B)">B</button>
+        <button @click="toggleItalic" :class="{ active: isItalic }" class="toolbar-button" title="Italic (Ctrl+I)">I</button>
+        <button @click="toggleUnderline" :class="{ active: isUnderline }" class="toolbar-button" title="Underline (Ctrl+U)">U</button>
         <button @click="toggleStrikeout" :class="{ active: isStrikeout }" class="toolbar-button" title="Strikeout">S</button>
         
         <!-- Font size dropdown -->
@@ -182,6 +280,13 @@ const formatSelection = (format) => {
         <!-- Clear -->
         <button @click="clearText" class="toolbar-button clear" title="Clear">×</button>
       </div>
+      
+      <!-- Status bar showing current file and modification status -->
+      <div class="status-bar">
+        <span class="status-text">
+          {{ currentFile?.name || 'Untitled' }} - {{ isModified ? 'Modified' : 'Saved' }}
+        </span>
+      </div>
     </div>
 
     <!-- Header: 15px high, page-wide (1920px), Simplified Arabic 12pt normal dark blue -->
@@ -205,7 +310,7 @@ const formatSelection = (format) => {
           v-model="text" 
           placeholder="ادخل النص العربي هنا..."
           class="text-area"
-          :style="textAreaStyle()"
+          :style="textAreaStyle"
           dir="rtl"
           @keydown="handleKeydown"
         ></textarea>
@@ -275,8 +380,13 @@ const formatSelection = (format) => {
   text-align: center;
 }
 
-.toolbar-button:hover {
+.toolbar-button:hover:not(:disabled) {
   background-color: #e9ecef;
+}
+
+.toolbar-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .toolbar-button.active {
@@ -323,6 +433,23 @@ const formatSelection = (format) => {
   height: 24px;
   background-color: #ddd;
   margin: 0 5px;
+}
+
+/* Status bar */
+.status-bar {
+  width: 100%;
+  padding: 3px 10px;
+  background-color: #e9ecef;
+  border-top: 1px solid #ddd;
+  font-size: 0.8em;
+  color: #666;
+  direction: ltr;
+  text-align: left;
+}
+
+.status-text {
+  font-family: 'Simplified Arabic', 'Traditional Arabic', sans-serif;
+  font-size: 10pt;
 }
 
 /* Header: 15px high, page-wide */
@@ -409,7 +536,6 @@ const formatSelection = (format) => {
   border: none;
   resize: none;
   direction: rtl;
-  /* Font attributes will be applied via :style binding */
   font-family: 'Arabic Typesetting', serif;
   font-size: 14pt;
   font-weight: normal;
