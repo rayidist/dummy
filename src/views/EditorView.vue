@@ -51,6 +51,16 @@ const textAreaStyle = () => {
 
 <template>
   <div class="editor-page">
+    <!-- Toolbar: Full width, above header -->
+    <div class="page-toolbar">
+      <div class="toolbar">
+        <button @click="toggleBold" :class="{ active: isBold }" class="toolbar-button" title="Bold">B</button>
+        <button @click="toggleItalic" :class="{ active: isItalic }" class="toolbar-button" title="Italic">I</button>
+        <button @click="toggleUnderline" :class="{ active: isUnderline }" class="toolbar-button" title="Underline">U</button>
+        <button @click="toggleStrikeout" :class="{ active: isStrikeout }" class="toolbar-button" title="Strikeout">S</button>
+      </div>
+    </div>
+
     <!-- Header: 15px high, page-wide (1920px), Simplified Arabic 12pt normal dark blue -->
     <header class="editor-header">
       <span class="header-text">معالج الكلمات العربية</span>
@@ -66,14 +76,6 @@ const textAreaStyle = () => {
       
       <!-- Main edit area: 1620px wide (1920-150-150), 980px high -->
       <main class="main-edit-area">
-        <!-- Font attribute toolbar -->
-        <div class="toolbar">
-          <button @click="toggleBold" :class="{ active: isBold }" class="toolbar-button" title=" Bold">B</button>
-          <button @click="toggleItalic" :class="{ active: isItalic }" class="toolbar-button" title="Italic">I</button>
-          <button @click="toggleUnderline" :class="{ active: isUnderline }" class="toolbar-button" title="Underline">U</button>
-          <button @click="toggleStrikeout" :class="{ active: isStrikeout }" class="toolbar-button" title="Strikeout">S</button>
-        </div>
-        
         <div class="editor-container">
           <div class="input-section">
             <h3>النص الأصلي</h3>
@@ -129,6 +131,43 @@ const textAreaStyle = () => {
   margin: 0;
   padding: 0;
   overflow: hidden;
+}
+
+/* Page toolbar: Full width, above header */
+.page-toolbar {
+  width: 1920px;
+  height: auto;
+  background-color: #f0f0f0;
+  flex-shrink: 0;
+  direction: ltr;
+  padding: 5px 10px;
+}
+
+/* Toolbar for font attributes */
+.toolbar {
+  display: flex;
+  gap: 5px;
+  justify-content: flex-start;
+}
+
+.toolbar-button {
+  padding: 5px 10px;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  background-color: #f8f9fa;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.2s ease;
+}
+
+.toolbar-button:hover {
+  background-color: #e9ecef;
+}
+
+.toolbar-button.active {
+  background-color: #667eea;
+  color: white;
+  border-color: #667eea;
 }
 
 /* Header: 15px high, page-wide */
@@ -207,40 +246,12 @@ const textAreaStyle = () => {
   flex-direction: column;
 }
 
-/* Toolbar for font attributes */
-.toolbar {
-  display: flex;
-  gap: 5px;
-  margin-bottom: 10px;
-  direction: ltr;
-}
-
-.toolbar-button {
-  padding: 5px 10px;
-  border: 1px solid #ddd;
-  border-radius: 3px;
-  background-color: #f8f9fa;
-  cursor: pointer;
-  font-weight: bold;
-  transition: all 0.2s ease;
-}
-
-.toolbar-button:hover {
-  background-color: #e9ecef;
-}
-
-.toolbar-button.active {
-  background-color: #667eea;
-  color: white;
-  border-color: #667eea;
-}
-
 /* Editor container: split into input and output */
 .editor-container {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 20px;
-  height: calc(980px - 40px - 35px); /* 980px height - 20px padding top - 20px padding bottom - toolbar height */
+  height: calc(980px - 20px - 20px); /* 980px height - 20px padding top - 20px padding bottom */
 }
 
 .input-section, .output-section {
